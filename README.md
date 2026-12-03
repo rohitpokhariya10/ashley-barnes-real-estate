@@ -5,6 +5,8 @@ Real estate landing page built with Next.js (App Router), TypeScript and Tailwin
 ```bash
 npm run dev     # http://localhost:3000
 npm run lint
+npm run typecheck
+npm test        # Node's built-in test runner (tests/*.test.mts)
 npm run build && npm start
 ```
 
@@ -12,26 +14,44 @@ npm run build && npm start
 
 | What | Where | Until it is set |
 |---|---|---|
-| Lead / CRM endpoint | `LEAD_WEBHOOK_URL` (+ optional `LEAD_WEBHOOK_SECRET`) in `.env.local` — see `.env.example` | The form validates, then tells the visitor the request was **not** sent. It never shows a false success. |
+| BoldTrail / JPAR Connect CRM | `BOLDTRAIL_API_TOKEN` and `BOLDTRAIL_API_URL` in `.env.local` (server-only) — see `.env.example` and [Lead delivery](#lead-delivery-boldtrail--jpar-connect) | The form validates, then tells the visitor the request was **not** sent. It never shows a false success. |
 | Verified business phone | `site.phone` in `src/lib/site.ts` (E.164) | "Call Ashley" opens the form with "Phone Call" selected. |
 | Full property search / Buy page | `site.routes.propertySearch` in `src/lib/site.ts` | "Explore Homes" scrolls to the featured properties below the hero. |
 | Buy / Sell / Invest / About pages | `navigation` in `src/lib/site.ts` (add `href`) | Links open the form with the matching interest pre-selected. |
 | Production URL | `NEXT_PUBLIC_SITE_URL` | No canonical / Open Graph URL is emitted. |
 | SABOR IDX search activation | `src/lib/idx.ts` (`mode: "auto"`) — see [IDX property search](#idx-property-search) | "Find Your Next Home" shows a disabled preview of the search filters, labelled "Search available after MLS activation"; its button opens the form as a buyer enquiry. It switches to the live search by itself within about five minutes of SABOR activating the URL. |
-| Active listing confirmation | `src/lib/active-listing.ts` — see [My Active Listing](#my-active-listing) | The section shows the Zillow facts and the listing photo, with no "Listed by" credit. |
+| Active listing confirmation | `src/lib/active-listing.ts` — see [My Active Listing](#my-active-listing) | The section sh## Lead delivery (BoldTrail / JPAR Connect)
 
-The lead endpoint receives a JSON `POST`:
+`src/app/actions/submit-lead.ts` validates the consultation form on the server, then
+`src/lib/boldtrail.ts` (server-only) sends it to the kvCORE Public API v2
+([apidocs.kvcore.com](https://apidocs.kvcore.com/)) with `Authorization: Bearer <token>`.
+The visitor sees the thank-you message only after BoldTrail has accepted the lead.
 
-```json
-{
-  "source": "website-hero-consultation",
-  "submittedAt": "ISO-8601",
-  "fullName": "…",
-  "phone": "+12105551234 | null",
-  "email": "… | null",
-  "interest": "Buying a Home | … | null",
-  "priceRange": "$250,000 – $400,000 | … | null",
-  "preferredContactMethod": "Phone Call | Text Message | Email | null"
+| Form field | BoldTrail |
+|---|---|
+| Full Name | `first_name` (first word) + `last_name` (the rest) |
+| Email Address | `email` (lowercased) |
+| Phone Number | `cell_phone_1` (10-digit US number, primary phone) |
+| I'm Interested In | `deal_type`: Buying / Investment → `buyer`, Selling → `seller`, Exploring → not set |
+| Preferred Price Range | Note only (kvCORE has no budget field; `avg_price` is for viewed listings) |
+| How Would You Like to Connect? | `phone_on` / `text_on` / `email_optin`: only the chosen channel is on |
+| (fixed) | `source`: "Ashley Barnes Website", `capture_method`: "Website Lead Capture" |
+
+Every submission also adds a note ("Website consultation request") with interest, price
+range, preferred contact method, phone, email and submission time.
+
+- **Required fields:** a name plus a phone number or an email address, and the details the
+  chosen contact method needs. These are checked in the browser and again on the server.
+- **Duplicates:** if the email already belongs to a BoldTrail contact (exact match via
+  `GET /v2/public/contacts?filter[email]=`), no new contact is created. A "Repeat website
+  consultation request" note goes on the existing contact, and that contact's own data is left
+  as it is. Phone-only leads cannot be checked this way, because the API has no phone filter.
+- **Errors:** missing configuration, a rejected token (401/403), rate limiting (429), server
+  errors, timeouts and network failures all show "your request was not sent". If BoldTrail
+  rejects a specific field (400/422), the message appears under that field. Server logs record
+  HTTP status codes and contact ids only. They never include the token or the visitor's details.
+
+preferredContactMethod": "Phone Call | Text Message | Email | null"
 }
 ```
 
