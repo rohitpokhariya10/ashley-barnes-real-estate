@@ -19,7 +19,7 @@ npm run build && npm start
 | Full property search / Buy page | `site.routes.propertySearch` in `src/lib/site.ts` | "Explore Homes" scrolls to the featured properties below the hero. |
 | Buy / Sell / Invest / About pages | `navigation` in `src/lib/site.ts` (add `href`) | Links open the form with the matching interest pre-selected. |
 | Production URL | `NEXT_PUBLIC_SITE_URL` | No canonical / Open Graph URL is emitted. |
-| SABOR IDX search activation | `src/lib/idx.ts` (`mode: "auto"`) — see [IDX property search](#idx-property-search) | "Find Your Next Home" shows a disabled preview of the search filters, labelled "Search available after MLS activation"; its button opens the form as a buyer enquiry. It switches to the live search by itself within about five minutes of SABOR activating the URL. |
+| Full on-site IDX results (optional future integration) | See [Full on-site IDX](#full-on-site-idx-what-is-required) | "Find Your Next Home" now uses the supplied JPAR search widget; JPAR controls where search results open. |
 | Active listing confirmation | `src/lib/active-listing.ts` — see [My Active Listing](#my-active-listing) | The section sh## Lead delivery (BoldTrail / JPAR Connect)
 
 `src/app/actions/submit-lead.ts` validates the consultation form on the server, then
@@ -101,29 +101,62 @@ Before publishing:
 ## IDX property search
 
 `src/components/idx-property-search.tsx` ("Find Your Next Home") is driven entirely by
-`src/lib/idx.ts`. The client-supplied SABOR MLS IDX URL is a search page hosted by the MLS's
-provider (connectMLS), not an API: the site links to it or frames it, and never fetches, stores
-or displays MLS data itself. No backend is needed for either.
+`src/lib/idx.ts`. The site frames the client-supplied JPAR search widget and never fetches or
+stores listing data itself. No backend is needed for this embed.
 
-**Status (checked 2026-11-25): blocked pending SABOR activation.** The supplied URL
-`https://sabor-idx.connectmls.com/idx/spr/60F98AE5A0D0D516E063AA01110ABFC1/search` returns
-`HTTP 403 — "This site has not been configured"`. `mode` is `"auto"`, so the section shows the
-preview now and switches to the live search by itself once SABOR activates the URL.
+**Status (2026-12-08): JPAR search embed configured.** `mode` is `"embed"` and `embedUrl` is
+`https://ashleybarnesrealtor.jpar.com/embed.php`, replacing the disabled search preview.
+The full widget includes property type, style, square footage, lot size and year filters.
+A full-width landscape card offers a prominent "Start Your Home Search" link to the hosted
+search. "Prefer to search on this page?" expands the inline widget to the panel's full width
+(680 px tall on desktop, 760 px on mobile), with native lazy loading and a keyboard skip link.
+The card stacks on mobile. Search results follow JPAR's own behavior.
+
+Local browser verification on 2026-12-08: the full widget loads directly on JPAR's site, but
+both `embed.php` and `embedsmall.php` show "refused to connect" when framed on `localhost`.
+The inline widget is collapsed initially so a blocked frame does not dominate the page, and
+the separate-tab link remains available. Verify framing on the production domain; if it is
+also refused there, JPAR must enable embedding for that domain.
+
+- The previous requirement to keep search, results and property details entirely on this site
+  is separate from this supplied widget. Options for that future integration are recorded below.
+- The supplied SABOR URL
+  `https://sabor-idx.connectmls.com/idx/spr/60F98AE5A0D0D516E063AA01110ABFC1/search` returned
+  `HTTP 403 — "This site has not been configured"` on 2026-11-25.
+
+### Full on-site IDX: what is required
+
+No listing data may be scraped, and no undocumented API used. The supported routes are:
+
+| Route | What stays on this site | Needed |
+|---|---|---|
+| **A. SABOR frameable IDX search** (connectMLS, the URL above) | Search, results and details, inside a frame (provider's look, not this site's) | SABOR IDX Agreement (Brokerage) signed by the JPAR designated broker and Ashley; this site's production domain added in the MLS (Settings → Manage IDX Configuration); SABOR activation and written confirmation that framing on this domain is allowed, plus any required disclaimer. No charge per SABOR. Then `mode: "embed"` with SABOR's frame URL. |
+| **B. IDX data feed** (native pages built in this site) | Everything, in this site's own design | Feed access for the designated broker (SABOR: "IDX feeds are available to Designated REALTORS®"); the IDX Agreement (Brokerage); a Third-Party Vendor Agreement signed by the principal officer of the company building the site (or a SABOR-approved vendor, list from idx@sabor.com); from SABOR or its data provider: the feed type (RESO Web API or other), endpoint, OAuth client ID/secret, field and photo rules, IDX display and disclaimer rules, refresh rules and fees. This is a new server-side integration (credentials server-only) and a separate project. |
+| **C. BoldTrail / kvCORE** | Not available as documented | BoldTrail's documented embeds (Property Search, Website Widget, Seller Valuation) send visitors to the BoldTrail website. The kvCORE Public API v2 used for leads is documented here for contacts only; ask Inside Real Estate support (in writing) whether a listings/IDX API licensed for external sites exists for JPAR San Antonio. |
+
+Contacts: SABOR IDX support, idx@sabor.com, 210-593-1206 (forms by email or fax 210-593-1251;
+only complete forms are accepted). Agreements:
+[IDX Agreement (Brokerage)](https://sabor.com/wp-content/uploads/2024/12/IDX-Data-Agreement-Brokerage-20240821.pdf),
+[Third-Party Vendor Agreement](https://sabor.com/wp-content/uploads/2024/07/3RD-PARTY-VENDOR.pdf),
+[VOW Agreement](https://sabor.com/wp-content/uploads/2024/12/VOW-DataFeed-Vendor-Broker-Agreement0610.pdf)
+(from [SABOR IDX Feeds and Technical Services](https://sabor.com/for-members/idx-feeds-and-technical-services/)).
 
 ### Modes
 
 | `mode` | What visitors see | Use when |
 |---|---|---|
-| `"auto"` (current) | `"inactive"` until the supplied URL serves the live search, then `"hosted"` — see [Automatic activation](#automatic-activation-auto). Never switches on embedding. | Waiting for SABOR, and after activation. |
+| `"auto"` | `"inactive"` until the supplied URL serves the live search, then `"hosted"` — see [Automatic activation](#automatic-activation-auto). Never switches on embedding. | Waiting for SABOR, and after activation. |
 | `"inactive"` | A preview of the location, price, bedroom and bathroom filters and a Search Properties button, all disabled and labelled "Search available after MLS activation", plus "Start Your Home Search" (opens the form as a buyer enquiry). | Forcing the preview, e.g. if the automatic check misbehaves. |
 | `"hosted"` | "Search Available Properties", opening the official search in a new tab. The preview is removed. | Forcing the live search link without the automatic check. |
-| `"embed"` | The official search framed in the page (`src/components/idx-search-frame.tsx`): loaded as it nears the viewport, with a loading state, an "Open in a new tab" link that is always visible, a fallback message if the frame has not loaded after 15 seconds, and a skip link for keyboard users. The preview is removed. | SABOR has confirmed in writing that the search may be framed on this domain. |
+| `"embed"` (current) | A responsive landscape card with "Start Your Home Search" opening JPAR in a new tab, plus an expandable full-width inline widget (`src/components/idx-search-frame.tsx`) with native lazy loading and a keyboard skip link. The preview is removed. | A provider-issued embed is available. |
 
 An incomplete setup never reaches visitors. `"embed"` without an `https` `embedUrl` shows
 `"hosted"`, and a `searchUrl` that is not `https` shows `"inactive"`. Both print a warning
 during the build.
 
 ### Automatic activation (`auto`)
+
+This optional mode applies to the connectMLS integration below, not the current JPAR embed.
 
 `src/lib/idx-availability.ts` checks the supplied URL from the server, at most about once every
 five minutes, using `src/lib/idx-probe.ts`: one plain `GET` of the search page, as a visitor's
@@ -190,8 +223,9 @@ and is not needed for the hosted or framed search.
 
 ### Activation steps
 
-If SABOR activates the supplied URL, the section switches to the live search by itself within
-about five minutes. Nothing needs to be changed or redeployed. Then:
+For a future connectMLS integration, configure its search URL and `mode: "auto"` first.
+Once SABOR activates that URL, the section switches to the hosted search within about five
+minutes. Then:
 
 1. Open the site and the search URL in a browser. Check that "Search Available Properties" appears
    and that the live search loads and its filters return results.

@@ -1,11 +1,8 @@
 /**
- * SABOR MLS IDX property search — every setting lives in this file.
+ * Provider-hosted property search — every setting lives in this file.
  *
- * The client-supplied URL is a search page hosted by the MLS's IDX provider
- * (connectMLS), not an API. The site links to it or, once SABOR authorizes
- * framing for this domain, frames it. The site never fetches, stores or shows
- * MLS data itself, and never sends search criteria to the provider: the hosted
- * search has its own filters and accepts none from another page.
+ * The client-supplied JPAR widget supplies its own filters and search behavior.
+ * The site frames it directly and never fetches or stores listing data itself.
  *
  * Activation steps: "IDX property search" in the README.
  */
@@ -17,7 +14,7 @@
  * - `inactive`: SABOR has not activated the search. The section shows a disabled
  *   preview of the filters and offers the consultation form instead.
  * - `hosted`: the search is live; a button opens it on the provider's site.
- * - `embed`: SABOR has also authorized framing for this domain; the search is
+ * - `embed`: a provider-issued embed is configured; the search is
  *   framed in the page, with the hosted search kept as the fallback.
  */
 export type IdxMode = "auto" | "inactive" | "hosted" | "embed";
@@ -26,22 +23,22 @@ const MODES: readonly IdxMode[] = ["auto", "inactive", "hosted", "embed"];
 
 export type IdxConfig = {
   mode: IdxMode;
-  /** MLS named in the section copy and the frame title. */
+  /** Provider named in the section copy and the frame title. */
   provider: string;
   /** Official hosted search: the button in `hosted` mode, the fallback link in `embed` mode. */
   searchUrl: string;
-  /** Frame `src` that SABOR authorizes for this domain (taken from the embed code they issue). */
+  /** Frame `src` taken from the provider's supplied embed code. */
   embedUrl: string | null;
-  /** Attribution or disclaimer SABOR requires beside the search, copied verbatim. */
+  /** Attribution or disclaimer the provider requires beside the search, copied verbatim. */
   disclaimer: string | null;
 };
 
 export const idxConfig: IdxConfig = {
-  /** Switches itself to the hosted search once SABOR activates `searchUrl` (HTTP 403 "This site has not been configured" as of 2026-11-25). */
-  mode: "auto",
-  provider: "SABOR MLS",
-  searchUrl: "https://sabor-idx.connectmls.com/idx/spr/60F98AE5A0D0D516E063AA01110ABFC1/search",
-  embedUrl: null,
+  /** Use the full JPAR search widget supplied by the client. */
+  mode: "embed",
+  provider: "JPAR",
+  searchUrl: "https://ashleybarnesrealtor.jpar.com/embed.php",
+  embedUrl: "https://ashleybarnesrealtor.jpar.com/embed.php",
   disclaimer: null,
 };
 

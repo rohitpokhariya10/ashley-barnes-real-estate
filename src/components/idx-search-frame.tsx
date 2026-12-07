@@ -1,120 +1,99 @@
-"use client";
-
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight } from "./icons";
+import { ArrowRight, House } from "./icons";
 
 type Props = {
   /** Frame source that the provider has authorized for this domain. */
   src: string;
   /** Accessible name of the frame, e.g. "SABOR MLS property search". */
   title: string;
-  /** The same search on the provider's own site. Always offered; promoted if the frame stalls. */
+  /** The same search on the provider's own site, offered if the frame cannot load. */
   fallbackUrl: string;
   /** Base for the element ids used by the skip link. */
   id?: string;
-  /** How long to wait for the frame before suggesting the fallback. */
-  timeoutMs?: number;
 };
 
-type Status = "idle" | "loading" | "slow" | "loaded";
-
-const fallbackLink =
-  "inline-flex items-center gap-2 py-1 text-sm font-semibold text-ivory underline decoration-gold-light/60 underline-offset-[6px] transition-colors hover:text-gold-light";
-
 /**
- * Frames a provider-hosted search that the provider has authorized for this
- * domain. The frame is created only as it nears the viewport, so visitors who
- * never scroll this far do not load the provider's app. A cross-origin frame
- * cannot report provider errors (a refused or error page still fires `load`),
- * so the link to the hosted search stays visible at all times and is promoted
- * if the frame has not loaded after `timeoutMs`. Without JavaScript, only the
- * link is shown.
+ * The hosted search is always available from the landscape card. Visitors can
+ * also expand the full-width embed; keeping it collapsed avoids a large empty
+ * frame when the provider refuses embedding. Native disclosure and lazy loading
+ * work without this site's JavaScript.
  */
-export function IdxSearchFrame({ src, title, fallbackUrl, id = "idx-search-frame", timeoutMs = 15000 }: Props) {
-  const areaRef = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState<Status>("idle");
-
-  useEffect(() => {
-    const area = areaRef.current;
-    if (!area) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        observer.disconnect();
-        setStatus("loading");
-      },
-      { rootMargin: "600px 0px" },
-    );
-    observer.observe(area);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (status !== "loading") return;
-    const timer = window.setTimeout(() => setStatus("slow"), timeoutMs);
-    return () => window.clearTimeout(timer);
-  }, [status, timeoutMs]);
-
+export function IdxSearchFrame({ src, title, fallbackUrl, id = "idx-search-frame" }: Props) {
   const openInNewTab = (
     <span className="sr-only"> (opens the {title} in a new tab)</span>
   );
 
   return (
-    <div className="border border-gold-light/30 bg-navy-deep">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-gold-light/20 px-4 py-3 sm:px-6">
-        <p className="label text-gold-light">{title}</p>
-        {/* Referrer kept (origin only, the default policy) so the provider can see which site sent the visitor. */}
-        <a href={fallbackUrl} target="_blank" rel="noopener" className={fallbackLink}>
-          Open in a new tab <ArrowRight className="size-4 text-gold-light" />
-          {openInNewTab}
-        </a>
+    <div className="w-full border border-gold-light/30 bg-navy-deep shadow-[0_20px_60px_-32px_rgba(0,0,0,0.4)]">
+      <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-center lg:gap-12 lg:p-10 xl:p-12">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3 text-gold-light">
+            <House className="size-6 shrink-0" />
+            <p className="label">{title}</p>
+          </div>
+          <h3 className="mt-5 font-serif text-[clamp(2rem,3vw,2.75rem)] font-medium leading-[1.1] tracking-[-0.015em] text-ivory">
+            A home that fits your next chapter.
+          </h3>
+          <p className="mt-4 max-w-[34rem] text-sm leading-[1.85] text-ivory/75 sm:text-base">
+            Explore homes across San Antonio and the surrounding communities. Refine your search by
+            location, price, property type and more.
+          </p>
+        </div>
+
+        <div className="flex min-w-0 flex-col items-start gap-4 border-t border-gold-light/20 pt-7 lg:items-center lg:border-t-0 lg:border-l lg:py-4 lg:pl-12">
+          {/* Keep the origin referrer so JPAR can identify the referring website. */}
+          <a
+            href={fallbackUrl}
+            target="_blank"
+            rel="noopener"
+            className="btn w-full border-gold-light bg-gold-light text-navy-deep before:bg-ivory hover:border-ivory focus-visible:border-ivory sm:w-auto lg:w-full lg:max-w-[22rem]"
+          >
+            Start Your Home Search <ArrowRight className="btn-arrow shrink-0" />
+            {openInNewTab}
+          </a>
+          <p className="max-w-[22rem] text-xs leading-relaxed text-ivory/60 lg:text-center">
+            Opens the JPAR property search in a new tab.
+          </p>
+        </div>
       </div>
 
-      <a
-        href={`#${id}-end`}
-        className="sr-only focus:not-sr-only focus:block focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-ivory"
-      >
-        Skip past the property search
-      </a>
+      <details className="group border-t border-gold-light/20">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-5 text-sm text-ivory/80 transition-colors hover:bg-ivory/5 hover:text-ivory focus-visible:outline-offset-[-3px] sm:px-8 lg:px-10 xl:px-12 [&::-webkit-details-marker]:hidden">
+          <span>Prefer to search on this page?</span>
+          <span className="flex shrink-0 items-center gap-3 font-semibold text-gold-light">
+            <span className="hidden sm:inline group-open:hidden">Show search</span>
+            <span className="hidden sm:group-open:inline">Hide search</span>
+            <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.25">
+              <path d="M4 10h12" />
+              <path d="M10 4v12" className="group-open:hidden" />
+            </svg>
+          </span>
+        </summary>
 
-      <div ref={areaRef} className="relative h-[min(82svh,52rem)] min-h-[22rem] bg-ivory">
-        {status !== "idle" && (
+        <div className="border-t border-gold-light/20">
+          <p className="px-6 py-4 text-xs leading-relaxed text-ivory/65 sm:px-8 lg:px-10 xl:px-12">
+            If the search doesn&rsquo;t appear, use the button above to open it in a new tab.
+          </p>
+          <a
+            href={`#${id}-end`}
+            className="sr-only focus:not-sr-only focus:block focus:px-6 focus:py-3 focus:text-sm focus:font-semibold focus:text-ivory"
+          >
+            Skip past the property search
+          </a>
+
           <iframe
             id={id}
             src={src}
             title={title}
+            width="100%"
+            height={680}
+            {...{ allowtransparency: "true" }}
+            loading="lazy"
             referrerPolicy="strict-origin-when-cross-origin"
-            onLoad={() => setStatus("loaded")}
-            className="absolute inset-0 size-full border-0"
+            className="block h-[760px] w-full border-0 bg-white md:h-[680px]"
           />
-        )}
-        {status !== "loaded" && (
-          <div role="status" className="absolute inset-0 grid place-items-center bg-navy-deep px-6 text-center text-ivory">
-            {status === "loading" ? (
-              <p className="flex items-center gap-3 text-sm text-ivory/80">
-                <span
-                  aria-hidden="true"
-                  className="size-4 animate-spin rounded-full border-2 border-gold-light/30 border-t-gold-light"
-                />
-                Loading the property search&hellip;
-              </p>
-            ) : (
-              <div className="max-w-[28rem]">
-                <p className="font-serif text-[1.5rem] font-medium leading-[1.25]">
-                  {status === "slow"
-                    ? "The property search is taking longer than usual to load."
-                    : "The property search opens on the MLS website."}
-                </p>
-                <a href={fallbackUrl} target="_blank" rel="noopener" className="btn btn-gold-outline mt-6">
-                  Open the Search <ArrowRight className="btn-arrow" />
-                  {openInNewTab}
-                </a>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-      <span id={`${id}-end`} tabIndex={-1} className="block outline-none" />
+          <span id={`${id}-end`} tabIndex={-1} className="block outline-none" />
+        </div>
+      </details>
     </div>
   );
 }
