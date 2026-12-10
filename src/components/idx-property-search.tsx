@@ -80,15 +80,15 @@ function PreviewSelect({ id, label, option }: { id: string; label: string; optio
  * criteria from this page, so they could not search anything. They are removed
  * as soon as the search is activated.
  */
-function SearchPreview() {
+function SearchPreview({ provider, searchUrl }: Extract<IdxSearch, { mode: "inactive" }>) {
   return (
     <div className={panel}>
       <StatusLabel id={PREVIEW_STATUS_ID}>Search available after MLS activation</StatusLabel>
 
       <fieldset disabled aria-describedby={`${PREVIEW_STATUS_ID} ${PREVIEW_NOTE_ID}`} className="mt-6 min-w-0">
         <legend className="sr-only">Property search filters (preview, not yet active)</legend>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4 xl:grid-cols-[minmax(0,1.8fr)_repeat(4,minmax(0,1fr))_auto] xl:items-end">
-          <PreviewField id="idx-preview-location" label="Location" className="col-span-2 md:col-span-4 xl:col-span-1">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
+          <PreviewField id="idx-preview-location" label="Location" className="col-span-2 md:col-span-4">
             <input
               id="idx-preview-location"
               type="text"
@@ -100,7 +100,7 @@ function SearchPreview() {
           <PreviewSelect id="idx-preview-max-price" label="Max price" option="No max" />
           <PreviewSelect id="idx-preview-beds" label="Bedrooms" option="Any" />
           <PreviewSelect id="idx-preview-baths" label="Bathrooms" option="Any" />
-          <div className="col-span-2 md:col-span-4 xl:col-span-1">
+          <div className="col-span-2 md:col-span-4">
             <button
               type="button"
               className="btn btn-gold-outline w-full disabled:cursor-not-allowed disabled:border-ivory/20 disabled:text-ivory/50 disabled:before:hidden"
@@ -113,12 +113,22 @@ function SearchPreview() {
 
       <div className="mt-8 flex flex-col gap-6 border-t border-gold-light/20 pt-7 md:flex-row md:items-center md:justify-between md:gap-10">
         <p id={PREVIEW_NOTE_ID} className="max-w-[38rem] text-sm leading-relaxed text-ivory/75">
-          These filters are a preview. The MLS-powered search will be available here once activation is
-          complete. In the meantime, share what you&rsquo;re looking for and Ashley will be in touch.
+          These filters are a preview while MLS activation is pending. Check the official {provider}{" "}
+          search below, or tell Ashley what you&rsquo;re looking for.
         </p>
-        <IntentLink intent={{ interest: "buying" }} className="btn btn-gold-outline w-full shrink-0 md:w-auto">
-          Start Your Home Search <ArrowRight className="btn-arrow" />
-        </IntentLink>
+        {searchUrl ? (
+          <a href={searchUrl} target="_blank" rel="noopener" className="btn btn-gold-outline w-full shrink-0 md:w-auto">
+            Start Your Home Search <ArrowRight className="btn-arrow" />
+            <span className="sr-only"> (opens the {provider} property search in a new tab)</span>
+          </a>
+        ) : (
+          <IntentLink intent={{ interest: "buying" }} className="btn btn-gold-outline w-full shrink-0 md:w-auto">
+            Start Your Home Search <ArrowRight className="btn-arrow" />
+          </IntentLink>
+        )}
+      </div>
+      <div className="mt-5">
+        <ShortlistLink />
       </div>
     </div>
   );
@@ -171,7 +181,7 @@ async function resolveAuto(search: IdxSearch): Promise<Exclude<IdxSearch, { mode
   if (search.mode !== "auto") return search;
   const { provider, searchUrl, disclaimer } = search;
   const availability = await getIdxAvailability(searchUrl, site.url ? `${site.url}/` : null);
-  return availability === "active" ? { mode: "hosted", provider, searchUrl, disclaimer } : { mode: "inactive", provider };
+  return availability === "active" ? { mode: "hosted", provider, searchUrl, disclaimer } : { mode: "inactive", provider, searchUrl };
 }
 
 /**
@@ -215,7 +225,7 @@ export async function IdxPropertySearch({ search: configured = idxSearch }: { se
           ) : search.mode === "hosted" ? (
             <HostedSearch {...search} />
           ) : (
-            <SearchPreview />
+            <SearchPreview {...search} />
           )}
         </div>
       </div>

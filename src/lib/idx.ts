@@ -1,8 +1,8 @@
 /**
  * Provider-hosted property search — every setting lives in this file.
  *
- * The client-supplied JPAR widget supplies its own filters and search behavior.
- * The site frames it directly and never fetches or stores listing data itself.
+ * The client-supplied SABOR search supplies its own filters and search behavior.
+ * This site never fetches or stores listing data itself.
  *
  * Activation steps: "IDX property search" in the README.
  */
@@ -12,7 +12,7 @@
  *   and shows the `hosted` search once it is verifiably live; until then, `inactive`.
  *   It never switches on embedding.
  * - `inactive`: SABOR has not activated the search. The section shows a disabled
- *   preview of the filters and offers the consultation form instead.
+ *   preview of the filters and a link to check the official search.
  * - `hosted`: the search is live; a button opens it on the provider's site.
  * - `embed`: a provider-issued embed is configured; the search is
  *   framed in the page, with the hosted search kept as the fallback.
@@ -25,7 +25,7 @@ export type IdxConfig = {
   mode: IdxMode;
   /** Provider named in the section copy and the frame title. */
   provider: string;
-  /** Official hosted search: the button in `hosted` mode, the fallback link in `embed` mode. */
+  /** Official hosted search, also available beside the inactive preview. */
   searchUrl: string;
   /** Frame `src` taken from the provider's supplied embed code. */
   embedUrl: string | null;
@@ -34,18 +34,18 @@ export type IdxConfig = {
 };
 
 export const idxConfig: IdxConfig = {
-  /** Use the full JPAR search widget supplied by the client. */
-  mode: "embed",
-  provider: "JPAR",
-  searchUrl: "https://ashleybarnesrealtor.jpar.com/embed.php",
-  embedUrl: "https://ashleybarnesrealtor.jpar.com/embed.php",
+  /** Restore the full filter preview while SABOR activation is pending. */
+  mode: "inactive",
+  provider: "SABOR",
+  searchUrl: "https://sabor-idx.connectmls.com/idx/spr/60F98AE5A0D0D516E063AA01110ABFC1/search",
+  embedUrl: null,
   disclaimer: null,
 };
 
 /** What the section renders. Only valid, fully configured states reach the page. */
 export type IdxSearch =
   | { mode: "auto"; provider: string; searchUrl: string; disclaimer: string | null }
-  | { mode: "inactive"; provider: string }
+  | { mode: "inactive"; provider: string; searchUrl: string | null }
   | { mode: "hosted"; provider: string; searchUrl: string; disclaimer: string | null }
   | { mode: "embed"; provider: string; searchUrl: string; embedUrl: string; disclaimer: string | null };
 
@@ -80,10 +80,10 @@ function isHttpsUrl(value: string | null): value is string {
 /** Never resolves to a broken state: an incomplete setup falls back to the next safest mode. */
 export function resolveIdxSearch(config: IdxConfig): IdxSearch {
   const { mode, provider, searchUrl, embedUrl, disclaimer } = config;
-  if (mode === "inactive") return { mode, provider };
+  if (mode === "inactive") return { mode, provider, searchUrl: isHttpsUrl(searchUrl) ? searchUrl : null };
   if (!isHttpsUrl(searchUrl)) {
     console.warn("[idx] searchUrl must be an https URL; showing the inactive state.");
-    return { mode: "inactive", provider };
+    return { mode: "inactive", provider, searchUrl: null };
   }
   if (mode === "auto") return { mode, provider, searchUrl, disclaimer };
   if (mode === "embed") {

@@ -15,11 +15,10 @@ npm run build && npm start
 | What | Where | Until it is set |
 |---|---|---|
 | BoldTrail / JPAR Connect CRM | `BOLDTRAIL_API_TOKEN` and `BOLDTRAIL_API_URL` in `.env.local` (server-only) — see `.env.example` and [Lead delivery](#lead-delivery-boldtrail--jpar-connect) | The form validates, then tells the visitor the request was **not** sent. It never shows a false success. |
-| Verified business phone | `site.phone` in `src/lib/site.ts` (E.164) | "Call Ashley" opens the form with "Phone Call" selected. |
 | Full property search / Buy page | `site.routes.propertySearch` in `src/lib/site.ts` | "Explore Homes" scrolls to the featured properties below the hero. |
 | Buy / Sell / Invest / About pages | `navigation` in `src/lib/site.ts` (add `href`) | Links open the form with the matching interest pre-selected. |
 | Production URL | `NEXT_PUBLIC_SITE_URL` | No canonical / Open Graph URL is emitted. |
-| Full on-site IDX results (optional future integration) | See [Full on-site IDX](#full-on-site-idx-what-is-required) | "Find Your Next Home" now uses the supplied JPAR search widget; JPAR controls where search results open. |
+| Full on-site IDX results (optional future integration) | See [Full on-site IDX](#full-on-site-idx-what-is-required) | "Find Your Next Home" shows the filter preview while SABOR activation is pending, plus the supplied hosted search link. |
 | Active listing confirmation | `src/lib/active-listing.ts` — see [My Active Listing](#my-active-listing) | The section sh## Lead delivery (BoldTrail / JPAR Connect)
 
 `src/app/actions/submit-lead.ts` validates the consultation form on the server, then
@@ -56,6 +55,12 @@ preferredContactMethod": "Phone Call | Text Message | Email | null"
 ```
 
 ## Brand assets
+
+Agent and brokerage contact details are maintained in `src/lib/site.ts` and displayed in
+`src/components/site-footer.tsx`. Ashley's email is `ashleybarnesrealtor@gmail.com` and phone is
+`210-573-1790`; the brokerage is at `1846 N Loop 1604 W, Suite 200, San Antonio, Texas 78248`,
+phone `800-683-5651`. Email and phone links are actionable, and the existing "Call Ashley"
+button now dials the supplied number. These details are also included in structured data.
 
 `public/brand/` holds the supplied portrait and JPAR logo (unaltered) plus transparent
 Ashley Barnes logos extracted from the supplied variation sheet with
@@ -101,28 +106,26 @@ Before publishing:
 ## IDX property search
 
 `src/components/idx-property-search.tsx` ("Find Your Next Home") is driven entirely by
-`src/lib/idx.ts`. The site frames the client-supplied JPAR search widget and never fetches or
-stores listing data itself. No backend is needed for this embed.
+`src/lib/idx.ts`. The site never fetches or stores listing data itself.
 
-**Status (2026-12-08): JPAR search embed configured.** `mode` is `"embed"` and `embedUrl` is
-`https://ashleybarnesrealtor.jpar.com/embed.php`, replacing the disabled search preview.
-The full widget includes property type, style, square footage, lot size and year filters.
-A full-width landscape card offers a prominent "Start Your Home Search" link to the hosted
-search. "Prefer to search on this page?" expands the inline widget to the panel's full width
-(680 px tall on desktop, 760 px on mobile), with native lazy loading and a keyboard skip link.
-The card stacks on mobile. Search results follow JPAR's own behavior.
+**Status (2026-12-10): full filter preview restored.** `mode` is `"inactive"`, provider is
+`"SABOR"`, and the JPAR promotional card and expandable widget are no longer displayed.
+The layout matches the supplied reference: full-width location field, a row of minimum price,
+maximum price, bedrooms and bathrooms (two columns on mobile), and a full-width Search Properties
+button. These preview controls remain disabled and labelled "Search available after MLS activation".
 
-Local browser verification on 2026-12-08: the full widget loads directly on JPAR's site, but
-both `embed.php` and `embedsmall.php` show "refused to connect" when framed on `localhost`.
-The inline widget is collapsed initially so a blocked frame does not dominate the page, and
-the separate-tab link remains available. Verify framing on the production domain; if it is
-also refused there, JPAR must enable embedding for that domain.
+"Start Your Home Search" opens the client-supplied URL in a new tab:
+`https://sabor-idx.connectmls.com/idx/spr/60F98AE5A0D0D516E063AA01110ABFC1/search`.
+This URL still returned `HTTP 403 — "This site has not been configured"` on 2026-12-10.
+The browser error explicitly names `http://localhost:3000/` as unconfigured. This confirms
+that local development access is rejected; it does not establish the production domain's
+activation status. Confirm the registered domain with SABOR and test the link from that domain.
+The surrounding copy identifies activation as pending; a separate shortlist link opens the buyer
+consultation form. No filter parameters are invented or sent to the provider.
 
-- The previous requirement to keep search, results and property details entirely on this site
-  is separate from this supplied widget. Options for that future integration are recorded below.
-- The supplied SABOR URL
-  `https://sabor-idx.connectmls.com/idx/spr/60F98AE5A0D0D516E063AA01110ABFC1/search` returned
-  `HTTP 403 — "This site has not been configured"` on 2026-11-25.
+Once SABOR activates the search, `hosted` can display its live search link, or `auto` can manage
+availability. A future embed remains configurable separately. Options for keeping search, results
+and property details entirely on this site are recorded below.
 
 ### Full on-site IDX: what is required
 
@@ -146,9 +149,9 @@ only complete forms are accepted). Agreements:
 | `mode` | What visitors see | Use when |
 |---|---|---|
 | `"auto"` | `"inactive"` until the supplied URL serves the live search, then `"hosted"` — see [Automatic activation](#automatic-activation-auto). Never switches on embedding. | Waiting for SABOR, and after activation. |
-| `"inactive"` | A preview of the location, price, bedroom and bathroom filters and a Search Properties button, all disabled and labelled "Search available after MLS activation", plus "Start Your Home Search" (opens the form as a buyer enquiry). | Forcing the preview, e.g. if the automatic check misbehaves. |
+| `"inactive"` (current) | A full preview of the location, price, bedroom and bathroom filters and a Search Properties button, all disabled and labelled "Search available after MLS activation", plus "Start Your Home Search" (opens the supplied IDX URL in a new tab). A separate shortlist link opens the buyer enquiry form. | Showing the requested preview while SABOR activation is pending. |
 | `"hosted"` | "Search Available Properties", opening the official search in a new tab. The preview is removed. | Forcing the live search link without the automatic check. |
-| `"embed"` (current) | A responsive landscape card with "Start Your Home Search" opening JPAR in a new tab, plus an expandable full-width inline widget (`src/components/idx-search-frame.tsx`) with native lazy loading and a keyboard skip link. The preview is removed. | A provider-issued embed is available. |
+| `"embed"` | A responsive landscape card with the hosted search link, plus an expandable full-width inline widget (`src/components/idx-search-frame.tsx`) with native lazy loading and a keyboard skip link. The preview is removed. | A provider-issued embed is available. |
 
 An incomplete setup never reaches visitors. `"embed"` without an `https` `embedUrl` shows
 `"hosted"`, and a `searchUrl` that is not `https` shows `"inactive"`. Both print a warning
@@ -156,7 +159,7 @@ during the build.
 
 ### Automatic activation (`auto`)
 
-This optional mode applies to the connectMLS integration below, not the current JPAR embed.
+This optional mode applies to the connectMLS integration; the current preview uses `inactive`.
 
 `src/lib/idx-availability.ts` checks the supplied URL from the server, at most about once every
 five minutes, using `src/lib/idx-probe.ts`: one plain `GET` of the search page, as a visitor's
