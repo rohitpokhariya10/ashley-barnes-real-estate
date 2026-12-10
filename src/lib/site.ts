@@ -10,7 +10,17 @@ export const site = {
   designation: "REALTOR®",
   brokerage: "JPAR Real Estate",
   /** Verified business phone in E.164 format, e.g. "+12105550123". */
-  phone: null as string | null,
+  phone: "+12105731790" as string | null,
+  phoneDisplay: "210-573-1790",
+  email: "ashleybarnesrealtor@gmail.com",
+  office: {
+    phone: "+18006835651",
+    phoneDisplay: "800-683-5651",
+    streetAddress: "1846 N Loop 1604 W, Suite 200",
+    city: "San Antonio",
+    state: "Texas",
+    postalCode: "78248",
+  },
   /** Canonical production origin, e.g. "https://www.example.com". */
   url: process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || null,
   serviceAreas: ["San Antonio", "Schertz", "Cibolo", "New Braunfels"],

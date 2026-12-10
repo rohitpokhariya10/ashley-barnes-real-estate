@@ -4,9 +4,10 @@ import { ActiveListingSection } from "@/components/active-listing";
 import { IdxPropertySearch } from "@/components/idx-property-search";
 import { Highlights } from "@/components/highlights";
 import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
 import { site } from "@/lib/site";
 
-// Only facts supplied by the business are described here — no address, phone, reviews or licence data.
+// Only facts supplied by the business are described here.
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "RealEstateAgent",
@@ -16,7 +17,20 @@ const jsonLd = {
   image: site.url ? `${site.url}/brand/ashley-barnes-portrait.jpg` : undefined,
   url: site.url ?? undefined,
   telephone: site.phone ?? undefined,
-  parentOrganization: { "@type": "Organization", name: site.brokerage },
+  email: site.email,
+  parentOrganization: {
+    "@type": "Organization",
+    name: site.brokerage,
+    telephone: site.office.phone,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: site.office.streetAddress,
+      addressLocality: site.office.city,
+      addressRegion: site.office.state,
+      postalCode: site.office.postalCode,
+      addressCountry: "US",
+    },
+  },
   areaServed: site.serviceAreas.map((name) => ({
     "@type": "City",
     name,
@@ -39,6 +53,7 @@ export default function Home() {
         <IdxPropertySearch />
         <Highlights />
       </main>
+      <SiteFooter />
     </>
   );
 }
